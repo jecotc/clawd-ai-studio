@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>谛听 · AI 对谈</title>
+
+    <style>
+        /* ========== 基础 ========== */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: "PingFang SC", "Noto Serif SC", "Songti SC", "宋体", serif;
+            background: #faf7f2;
+            color: #2c2c2c;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* ========== 整体布局 ========== */
+        .app {
+            width: 100%;
+            max-width: 1060px;
+            height: 92vh;
+            display: flex;
+            background: #fefdfb;
+            border-radius: 10px;
+            box-shadow:
+                0 2px 24px rgba(10, 70, 80, 0.08),
+                0 8px 50px rgba(10, 70, 80, 0.04);
+            border: 1px solid #e6e0d8;
+            overflow: hidden;
+        }
+
+        /* ========== 侧边栏 ========== */
+        .sidebar {
+            width: 240px;
+            min-width: 240px;
+            background: #f5f0e7;
+            color: #5a4d3a;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #e8e0d3;
+        }
+
+        .sidebar-header {
+            padding: 22px 16px 14px;
+            border-bottom: 1px solid #e8e0d3;
+            text-align: center;
+        }
+
+        .sidebar-header .brand {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 10px;
+            color: #0e7b89;
+            margin-bottom: 6px;
+        }
+
+        .sidebar-header .subtitle {
+            font-size: 12px;
+            letter-spacing: 4px;
+            color: #aaa090;
+        }
+
+        .new-chat-btn {
+            display: block;
+            width: 100%;
+            margin-top: 14px;
+            padding: 10px 0;
+            border: 1px solid #d0c8b5;
+            border-radius: 6px;
+            background: #fefdfb;
+            color: #0e7b89;
+            font-size: 13px;
+            font-family: inherit;
+            letter-spacing: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .new-chat-btn:hover {
+            background: #0e7b89;
+            color: #fefdfb;
+            border-color: #0e7b89;
+        }
+
+        .conv-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+
+        .conv-list::-webkit-scrollbar { width: 4px; }
+        .conv-list::-webkit-scrollbar-track { background: transparent; }
+        .conv-list::-webkit-scrollbar-thumb {
+            background: #d5cfc4;
+            border-radius: 2px;
+        }
+
+        .conv-item {
+            padding: 12px 12px;
+            margin: 2px 0;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+            position: relative;
+        }
+
+        .conv-item:hover { background: #ece5d8; }
+        .conv-item.active {
+            background: #e5ddd0;
+            border-left: 3px solid #0e7b89;
+        }
+
+        .conv-item .conv-title {
+            font-size: 13px;
+            color: #5a4d3a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: 1px;
+        }
+
+        .conv-item .conv-time {
+            font-size: 10px;
+            color: #b0a590;
+            margin-top: 3px;
+        }
+
+        .conv-item .del-btn {
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 20px;
+            height: 20px;
+            border: none;
+            border-radius: 50%;
+            background: transparent;
+            color: #c0b8a5;
+            font-size: 12px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s, color 0.2s;
+        }
+
+        .conv-item:hover .del-btn { opacity: 1; }
+        .conv-item .del-btn:hover { color: #c45a5a; }
+
+        .sidebar-footer {
+            padding: 12px 16px;
+            border-top: 1px solid #e8e0d3;
+            font-size: 10px;
+            color: #c0b8a5;
+            text-align: center;
+            letter-spacing: 2px;
+        }
+
+        /* ========== 主区域 ========== */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #fefdfb;
+        }
+
+        .topbar {
+            padding: 14px 24px;
+            background: #fefdfb;
+            border-bottom: 1px solid #e8e0d3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .topbar .conv-name {
+            font-size: 14px;
+            letter-spacing: 4px;
+            color: #5a4d3a;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .messages::-webkit-scrollbar { width: 5px; }
+        .messages::-webkit-scrollbar-track { background: transparent; }
+        .messages::-webkit-scrollbar-thumb {
+            background: #d5cfc4;
+            border-radius: 3px;
+        }
+
+        /* ========== 消息气泡 ========== */
+        .message {
+            max-width: 74%;
+            padding: 16px 22px;
+            border-radius: 12px;
+            line-height: 1.8;
+            font-size: 17px;
+            word-break: break-word;
+            animation: fadeIn 0.35s ease;
+            letter-spacing: 0.5px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: #0e7b89;
+            color: #fafdfc;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 2px 8px rgba(10, 100, 115, 0.18);
+        }
+
+        .message.assistant {
+            align-self: flex-start;
+            background: #f9f7f2;
+            color: #3a3a3a;
+            border: 1px solid #e8e1d6;
+            border-bottom-left-radius: 4px;
+        }
+
+        /* ========== 输入区 ========== */
+        .input-area {
+            display: flex;
+            align-items: flex-end;
+            padding: 16px 20px;
+            gap: 12px;
+            background: #fcfaf6;
+            border-top: 1px solid #e8e1d6;
+        }
+
+        .input-area textarea {
+            flex: 1;
+            padding: 14px 22px;
+            border: 1px solid #ddd6c8;
+            border-radius: 20px;
+            font-size: 16px;
+            font-family: inherit;
+            background: #fffefb;
+            color: #3a3a3a;
+            outline: none;
+            resize: none;
+            line-height: 1.6;
+            min-height: 48px;
+            max-height: 200px;
+            overflow-y: auto;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .input-area textarea:focus {
+            border-color: #0e7b89;
+            box-shadow: 0 0 0 3px rgba(14, 123, 137, 0.08);
+        }
+
+        .input-area textarea::placeholder {
+            color: #c4bcae;
+            letter-spacing: 1px;
+        }
+
+        .send-btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 24px;
+            background: #0e7b89;
+            color: #fefdfb;
+            font-size: 15px;
+            font-family: inherit;
+            letter-spacing: 4px;
+            cursor: pointer;
+            transition: background 0.2s, box-shadow 0.2s;
+            box-shadow: 0 2px 10px rgba(14, 123, 137, 0.30);
+        }
+
+        .send-btn:hover {
+            background: #0a5e6a;
+            box-shadow: 0 4px 16px rgba(14, 123, 137, 0.40);
+        }
+
+        .send-btn:disabled {
+            background: #c4b896;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* ========== 空状态 ========== */
+        .empty-state {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #c0b8a5;
+            font-size: 14px;
+            letter-spacing: 2px;
+        }
+
+        /* ========== 加载动画 ========== */
+        .typing-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #0e7b89;
+            margin: 0 2px;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0.4); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app">
+
+        <!-- ========== 侧边栏 ========== -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="brand">谛 听</div>
+                <div class="subtitle">· 侧耳倾听 ·</div>
+                <button class="new-chat-btn" id="newChatBtn">＋ 新 对 话</button>
+            </div>
+
+            <div class="conv-list" id="convList"></div>
+
+            <div class="sidebar-footer">谛听 · 善听三界万物</div>
+        </div>
+
+        <!-- ========== 主区域 ========== -->
+        <div class="main">
+            <div class="topbar">
+                <span class="conv-name" id="convName">新对话</span>
+            </div>
+
+            <div class="messages" id="messages"></div>
+
+            <div class="input-area">
+                <textarea
+                    id="userInput"
+                    placeholder="写点什么...  Enter 发送，Shift+Enter 换行"
+                    rows="1"
+                    autofocus
+                ></textarea>
+                <button class="send-btn" id="sendBtn">发 送</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =================================================================
+           谛听 — 多轮对话引擎
+
+           存储（浏览器 localStorage）：
+             diting_conv_list   → [{ id, title, updatedAt }, ...]
+             diting_conv_<id>   → [{ role, content }, ...]
+
+           页面刷新不丢。点侧边栏切换对话。点"新对话"新建。
+           ================================================================= */
+
+        const LIST_KEY = "diting_conv_list";
+        const CONV_PREFIX = "diting_conv_";
+
+        let currentConvId = null;
+        let messageHistory = [];
+        let convListData = [];
+
+        const messagesDiv = document.getElementById("messages");
+        const userInput   = document.getElementById("userInput");
+        const sendBtn     = document.getElementById("sendBtn");
+        const newChatBtn  = document.getElementById("newChatBtn");
+        const convListEl  = document.getElementById("convList");
+        const convNameEl  = document.getElementById("convName");
+
+        /* ---- 工具 ---- */
+        function genId() {
+            return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        }
+        function fmtTime(iso) {
+            const d = new Date(iso);
+            const ms = Date.now() - d.getTime();
+            if (ms < 60000) return "刚刚";
+            if (ms < 3600000) return Math.floor(ms / 60000) + " 分钟前";
+            if (ms < 86400000) return Math.floor(ms / 3600000) + " 小时前";
+            return (d.getMonth() + 1) + "/" + d.getDate();
+        }
+
+        /* ---- 侧边栏渲染 ---- */
+        function renderConvList() {
+            convListEl.innerHTML = "";
+            convListData.sort(function(a, b) {
+                return new Date(b.updatedAt) - new Date(a.updatedAt);
+            });
+
+            convListData.forEach(function(item) {
+                const div = document.createElement("div");
+                div.className = "conv-item";
+                if (item.id === currentConvId) div.classList.add("active");
+
+                const title = (item.title || "新对话").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+                div.innerHTML =
+                    '<div class="conv-title">' + title + '</div>' +
+                    '<div class="conv-time">' + fmtTime(item.updatedAt) + '</div>' +
+                    '<button class="del-btn" data-id="' + item.id + '">&times;</button>';
+
+                div.addEventListener("click", function(e) {
+                    if (e.target.classList.contains("del-btn")) return;
+                    if (item.id !== currentConvId) switchToConv(item.id);
+                });
+
+                div.querySelector(".del-btn").addEventListener("click", function(e) {
+                    e.stopPropagation();
+                    deleteConv(item.id);
+                });
+
+                convListEl.appendChild(div);
+            });
+        }
+
+        /* ---- 存储读写 ---- */
+        function loadConvList() {
+            var raw = localStorage.getItem(LIST_KEY);
+            convListData = raw ? JSON.parse(raw) : [];
+        }
+        function saveConvList() {
+            localStorage.setItem(LIST_KEY, JSON.stringify(convListData));
+        }
+        function convKey(id) { return CONV_PREFIX + id; }
+        function saveMessages(id, msgs) { localStorage.setItem(convKey(id), JSON.stringify(msgs)); }
+        function loadMessages(id) {
+            var raw = localStorage.getItem(convKey(id));
+            return raw ? JSON.parse(raw) : [];
+        }
+        function updateMeta(id, title) {
+            var item = convListData.find(function(c) { return c.id === id; });
+            if (item) { item.title = title; item.updatedAt = new Date().toISOString(); }
+        }
+
+        /* ---- 切换对话 ---- */
+        function switchToConv(id) {
+            if (currentConvId && messageHistory.length > 0) {
+                saveMessages(currentConvId, messageHistory);
+            }
+            currentConvId = id;
+            messageHistory = loadMessages(id);
+            renderAllMessages();
+            renderConvList();
+            var meta = convListData.find(function(c) { return c.id === id; });
+            convNameEl.textContent = (meta && meta.title) || "新对话";
+            userInput.value = "";
+            userInput.style.height = "auto";
+            userInput.focus();
+        }
+
+        /* ---- 新建对话 ---- */
+        function createNewConv() {
+            if (currentConvId && messageHistory.length > 0) {
+                saveMessages(currentConvId, messageHistory);
+            }
+            var id = genId();
+            convListData.push({ id: id, title: "新对话", updatedAt: new Date().toISOString() });
+            saveConvList();
+            saveMessages(id, []);
+            currentConvId = id;
+            messageHistory = [];
+            renderAllMessages();
+            renderConvList();
+            convNameEl.textContent = "新对话";
+            userInput.value = "";
+            userInput.style.height = "auto";
+            userInput.focus();
+        }
+
+        /* ---- 删除对话 ---- */
+        function deleteConv(id) {
+            if (!confirm("确定要删除这个对话吗？")) return;
+            localStorage.removeItem(convKey(id));
+            convListData = convListData.filter(function(c) { return c.id !== id; });
+            saveConvList();
+            if (id === currentConvId) {
+                messageHistory = [];
+                currentConvId = null;
+                if (convListData.length > 0) {
+                    switchToConv(convListData[0].id);
+                } else {
+                    createNewConv();
+                }
+            } else {
+                renderConvList();
+            }
+        }
+
+        /* ---- 渲染消息 ---- */
+        function renderAllMessages() {
+            messagesDiv.innerHTML = "";
+            if (messageHistory.length === 0) {
+                var empty = document.createElement("div");
+                empty.className = "empty-state";
+                empty.textContent = "开始一段新对话吧";
+                messagesDiv.appendChild(empty);
+                return;
+            }
+            messageHistory.forEach(function(msg) {
+                var div = document.createElement("div");
+                div.className = "message " + msg.role;
+                div.textContent = msg.content;
+                messagesDiv.appendChild(div);
+            });
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function addMessageBubble(role, text) {
+            var empty = messagesDiv.querySelector(".empty-state");
+            if (empty) messagesDiv.innerHTML = "";
+            var div = document.createElement("div");
+            div.className = "message " + role;
+            div.textContent = text;
+            messagesDiv.appendChild(div);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            return div;
+        }
+
+        /* ---- 发送消息 ---- */
+        async function sendMessage() {
+            var text = userInput.value.trim();
+            if (!text) return;
+
+            if (!currentConvId) createNewConv();
+
+            addMessageBubble("user", text);
+            userInput.value = "";
+            userInput.style.height = "auto";
+            sendBtn.disabled = true;
+
+            // 自动标题
+            var meta = convListData.find(function(c) { return c.id === currentConvId; });
+            if (meta && meta.title === "新对话") {
+                var t = text.replace(/\s/g, "");
+                meta.title = t.length > 16 ? t.slice(0, 16) + "…" : t;
+                saveConvList();
+                convNameEl.textContent = meta.title;
+                renderConvList();
+            }
+            if (meta) { meta.updatedAt = new Date().toISOString(); }
+            saveConvList();
+            renderConvList();
+
+            // 加载动画
+            var loadingDiv = document.createElement("div");
+            loadingDiv.className = "message assistant";
+            loadingDiv.innerHTML = '<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>';
+            messagesDiv.appendChild(loadingDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+            // 调后端
+            try {
+                var resp = await fetch("/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ message: text, messages: messageHistory }),
+                });
+                var data = await resp.json();
+                if (data.success) {
+                    loadingDiv.textContent = data.reply;
+                    messageHistory.push({ role: "user", content: text });
+                    messageHistory.push({ role: "assistant", content: data.reply });
+                    if (messageHistory.length > 80) messageHistory = messageHistory.slice(-80);
+                    saveMessages(currentConvId, messageHistory);
+                } else {
+                    loadingDiv.textContent = "出错了：" + data.error;
+                }
+            } catch (err) {
+                loadingDiv.textContent = "网络错误：" + err.message;
+            }
+
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+
+        /* ---- 事件 ---- */
+        userInput.addEventListener("input", function() {
+            this.style.height = "auto";
+            this.style.height = this.scrollHeight + "px";
+        });
+        userInput.addEventListener("keydown", function(e) {
+            if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+        sendBtn.addEventListener("click", sendMessage);
+        newChatBtn.addEventListener("click", createNewConv);
+
+        /* ---- 启动 ---- */
+        function init() {
+            loadConvList();
+            if (convListData.length === 0) {
+                createNewConv();
+            } else {
+                convListData.sort(function(a, b) {
+                    return new Date(b.updatedAt) - new Date(a.updatedAt);
+                });
+                switchToConv(convListData[0].id);
+            }
+        }
+        init();
+    </script>
+</body>
+</html>
