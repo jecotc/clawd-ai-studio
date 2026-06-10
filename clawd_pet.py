@@ -199,15 +199,37 @@ def pick_anim():
     p = [a for a in POOL[mode] if a!=anim] or POOL[mode]
     anim = random.choice(p); fidx = 0; ft = 0
 
-# ===== 点击 =====
-def click(e):
-    global cd
-    if cd > 0: return
-    cd = 15; set_mode((mi+1)%len(MODES))
-    for _ in range(10):
-        sp(random.choice(['❤️','✨','💕','💖','⭐']), '#ff6b8a', random.randint(12,18), random.randint(20,45))
+# ===== 拖拽 + 点击 =====
+dragging = False; drag_start_x = 0; drag_start_wx = 0; drag_moved = False
 
-cv.bind('<Button-1>', click)
+def on_press(e):
+    global dragging, drag_start_x, drag_start_wx, drag_moved
+    dragging = True; drag_start_x = e.x_root; drag_start_wx = wx; drag_moved = False
+
+def on_drag(e):
+    global wx, drag_start_x, drag_start_wx, drag_moved
+    if dragging:
+        dx = e.x_root - drag_start_x
+        if abs(dx) > 2:
+            drag_moved = True
+            wx = drag_start_wx + dx
+            root.geometry(f'+{int(wx)}+{wy}')
+
+def on_release(e):
+    global dragging, cd, wvx
+    if not dragging: return
+    dragging = False
+    wvx = 0  # 放下时停止自动走动
+    if not drag_moved:
+        # 没拖动 = 纯点击
+        if cd > 0: return
+        cd = 15; set_mode((mi+1)%len(MODES))
+        for _ in range(10):
+            sp(random.choice(['❤️','✨','💕','💖','⭐']), '#ff6b8a', random.randint(12,18), random.randint(20,45))
+
+cv.bind('<Button-1>', on_press)
+cv.bind('<B1-Motion>', on_drag)
+cv.bind('<ButtonRelease-1>', on_release)
 cv.bind('<Button-3>', lambda e: root.destroy())
 root.bind('<Control-q>', lambda e: root.destroy())
 
@@ -216,7 +238,7 @@ _t = 0; NOTES = ['♪','♫','🎵','🎶','♩']; ZZZ = ['z','Z','💤','🌙']
 MIN_Y = SPRITE//2 + 5
 
 def loop():
-    global _t, cd, anim, fidx, ft, facing, sy, svy, wx, wvx, aj, walk_x, walk_t
+    global _t, cd, anim, fidx, ft, facing, sy, svy, wx, wvx, aj, walk_x, walk_t, dragging
     _t += 1
     if cd > 0: cd -= 1
 
@@ -239,8 +261,8 @@ def loop():
         svy *= 0.9
     cv.coords(sp_id, W//2, sy)
 
-    # 水平
-    if mode != 'sleep':
+    # 水平 — 拖拽时不自动移动
+    if mode != 'sleep' and not dragging:
         if walk_x is not None:
             dx = walk_x - wx
             if abs(dx) > 8:
@@ -270,7 +292,7 @@ def loop():
 
         wvx *= 0.90
         if abs(wvx) < 0.03: wvx = 0
-        wx += wvx
+        if not dragging: wx += wvx
         if wx < 5: wx = 5; wvx = abs(wvx); facing = 1
         if wx > SW-W-5: wx = SW-W-5; wvx = -abs(wvx); facing = -1
     else:
